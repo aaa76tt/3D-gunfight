@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>黑金战场 · BLACK GOLD OPS</title>
+<link rel="stylesheet" href="css/style.css">
+<script>
+/* 早期错误捕获：即使 ES 模块加载失败，错误也会显示在屏幕底部横幅中 */
+window.__showErr = function (msg) {
+  var b = document.getElementById('err-banner');
+  if (!b) {
+    b = document.createElement('div');
+    b.id = 'err-banner';
+    b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;'
+      + 'background:rgba(74,14,8,.96);color:#ffd9a0;border:1px solid #d4af37;border-radius:6px;'
+      + 'padding:12px 16px;font:13px/1.6 monospace;white-space:pre-wrap;max-height:40vh;overflow:auto;';
+    document.body.appendChild(b);
+  }
+  b.textContent += msg + '\n';
+};
+window.addEventListener('error', function (e) {
+  window.__showErr('【脚本错误】' + (e.message || e.type)
+    + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+});
+window.addEventListener('unhandledrejection', function (e) {
+  window.__showErr('【Promise 错误】' + ((e.reason && e.reason.message) || e.reason));
+});
+/* file:// 直接打开时 ES 模块会被浏览器拦截 → 界面无响应，给出明确指引 */
+if (location.protocol === 'file:') {
+  window.addEventListener('DOMContentLoaded', function () {
+    window.__showErr('【打开方式错误】当前是通过 file:// 直接打开的，浏览器的安全策略已拦截游戏脚本（ES 模块），所以按钮没有反应。\n'
+      + '正确方式：双击项目文件夹中的【启动游戏.bat】（无需安装任何东西），或点击 Kimi Work 的预览卡片。');
+  });
+}
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<!-- ===================== 主菜单 ===================== -->
+<div id="menu-screen" class="screen">
+  <div class="menu-bg-lines"></div>
+  <header class="menu-header">
+    <h1 class="game-title">黑金战场</h1>
+    <p class="game-subtitle">BLACK GOLD OPS · 据点争夺战</p>
+  </header>
+
+  <div class="menu-panel">
+    <div class="settings-grid">
+      <!-- 游戏模式 -->
+      <section class="setting-block">
+        <h3 class="setting-title">游戏模式</h3>
+        <div class="opt-row" id="mode-opt">
+          <button class="opt-btn active" data-mode="conquest">据点战</button>
+          <button class="opt-btn" data-mode="ffa">大混战</button>
+        </div>
+      </section>
+
+      <!-- 画质 -->
+      <section class="setting-block">
+        <h3 class="setting-title">视频画质</h3>
+        <div class="opt-row" id="quality-opt">
+          <button class="opt-btn" data-quality="low">流畅</button>
+          <button class="opt-btn active" data-quality="med">均衡</button>
+          <button class="opt-btn" data-quality="high">极致</button>
+        </div>
+      </section>
+
+      <!-- 灵敏度 -->
+      <section class="setting-block">
+        <h3 class="setting-title">鼠标灵敏度 <span id="sens-val" class="gold-text">50</span></h3>
+        <input type="range" id="sens-slider" min="1" max="100" value="50">
+      </section>
+
+      <!-- AI 强度 -->
+      <section class="setting-block">
+        <h3 class="setting-title">AI 强度</h3>
+        <div class="opt-row" id="ai-opt">
+          <button class="opt-btn" data-ai="rookie">新手</button>
+          <button class="opt-btn active" data-ai="normal">普通</button>
+          <button class="opt-btn" data-ai="veteran">老手</button>
+        </div>
+      </section>
+
+      <!-- 地图 -->
+      <section class="setting-block">
+        <h3 class="setting-title">作战地图</h3>
+        <div class="opt-row" id="map-opt">
+          <button class="opt-btn active" data-map="dock">码头</button>
+          <button class="opt-btn" data-map="highway">公路</button>
+          <button class="opt-btn" data-map="city">城市</button>
+          <button class="opt-btn" data-map="ruins">废墟</button>
+          <button class="opt-btn" data-map="village">村庄</button>
+          <button class="opt-btn" data-map="fortress">要塞</button>
+          <button class="opt-btn" data-map="barracks">军营</button>
+          <button class="opt-btn" data-map="random">随机</button>
+        </div>
+      </section>
+
+      <!-- 队友兵种偏好 -->
+      <section class="setting-block" id="squad-section">
+        <h3 class="setting-title">队友兵种（敌方全随机）</h3>
+        <div class="opt-row" id="squad-opt">
+          <button class="opt-btn active" data-squad="random">全随机</button>
+          <button class="opt-btn" data-squad="rifle">步枪为主</button>
+          <button class="opt-btn" data-squad="smg">冲锋为主</button>
+          <button class="opt-btn" data-squad="sniper">狙击为主</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- 兵种 -->
+    <section class="setting-block">
+      <h3 class="setting-title">选择兵种</h3>
+      <div class="class-row" id="class-opt">
+        <div class="class-card active" data-class="rifle">
+          <div class="class-icon">▲</div>
+          <h4>步枪兵</h4>
+          <p class="class-weapon">AR-7 突击步枪</p>
+          <p class="class-desc">全能中距火力，弹道比较稳定，适合大多数战况</p>
+          <ul class="class-stats">
+            <li>伤害 ★★★☆</li><li>射速 ★★★</li><li>精准 ★★★</li>
+          </ul>
+          <div class="weapon-row" data-weapon-group="rifle">
+            <button class="weapon-btn active" data-weapon="ar7">AR-7</button>
+            <button class="weapon-btn" data-weapon="mk4">MK-4</button>
+            <button class="weapon-btn" data-weapon="cr2">CR-2</button>
+          </div>
+        </div>
+        <div class="class-card" data-class="smg">
+          <div class="class-icon">✦</div>
+          <h4>冲锋兵</h4>
+          <p class="class-weapon">VX-9 冲锋枪</p>
+          <p class="class-desc">超高射速近战泼水，移动灵活，腰射凶猛</p>
+          <ul class="class-stats">
+            <li>伤害 ★★☆</li><li>射速 ★★★★★</li><li>精准 ★★☆</li>
+          </ul>
+          <div class="weapon-row" data-weapon-group="smg">
+            <button class="weapon-btn active" data-weapon="vx9">VX-9</button>
+            <button class="weapon-btn" data-weapon="pdw5">PDW-5</button>
+            <button class="weapon-btn" data-weapon="ump7">UMP-7</button>
+          </div>
+        </div>
+        <div class="class-card" data-class="sniper">
+          <div class="class-icon">✛</div>
+          <h4>狙击兵</h4>
+          <p class="class-weapon">LW-3 狙击步枪</p>
+          <p class="class-desc">一击致命的远程死神，瞄准后精度极高</p>
+          <ul class="class-stats">
+            <li>伤害 ★★★★★</li><li>射速 ★☆</li><li>精准 ★★★★★</li>
+          </ul>
+          <div class="weapon-row" data-weapon-group="sniper">
+            <button class="weapon-btn active" data-weapon="lw3">LW-3</button>
+            <button class="weapon-btn" data-weapon="amr50">AMR-50</button>
+            <button class="weapon-btn" data-weapon="dsr1">DSR-1</button>
+          </div>
+        </div>
+      </div>
+      <!-- 武器悬停简介弹窗（黑金主题，跟随武器按钮位置） -->
+      <div id="weapon-tip" class="hidden">
+        <h5 id="weapon-tip-name"></h5>
+        <p id="weapon-tip-desc"></p>
+        <p id="weapon-tip-stats"></p>
+      </div>
+    </section>
+
+    <button id="btn-start">开始战斗</button>
+
+    <div class="controls-help">
+      <span><b>WASD</b> 移动</span><span><b>Shift</b> 疾跑</span><span><b>C</b> 蹲下</span><span><b>空格</b> 跳跃</span>
+      <span><b>鼠标左键</b> 射击</span><span><b>鼠标右键</b> 瞄准</span><span><b>R</b> 换弹</span>
+      <span><b>滚轮/1-3</b> 切换武器</span><span><b>G</b> 手雷</span><span><b>Esc</b> 暂停</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== HUD ===================== -->
+<div id="hud" class="hidden">
+  <!-- 准星 -->
+  <div id="crosshair">
+    <span class="ch-line ch-t"></span><span class="ch-line ch-b"></span>
+    <span class="ch-line ch-l"></span><span class="ch-line ch-r"></span>
+    <span class="ch-dot"></span>
+  </div>
+  <!-- 狙击镜 -->
+  <div id="scope-overlay" class="hidden">
+    <div class="scope-circle"></div>
+    <span class="scope-h"></span><span class="scope-v"></span>
+  </div>
+  <div id="hitmarker">✕</div>
+  <div id="kill-toast"></div>
+  <div id="dmg-vignette"></div>
+  <div id="cap-hint" class="hidden"></div>
+
+  <!-- 操作说明（H 键开关） -->
+  <div id="help-bar">
+    <span><b>WASD</b> 移动</span><span><b>Shift</b> 疾跑</span><span><b>C</b> 蹲下</span>
+    <span><b>空格</b> 跳跃</span><span><b>左键</b> 射击</span><span><b>右键</b> 瞄准</span>
+    <span><b>R</b> 换弹</span><span><b>滚轮/1-3</b> 切武器</span><span><b>G</b> 手雷</span><span><b>H</b> 帮助</span><span><b>1-6</b> 阵亡选部署点</span>
+  </div>
+
+  <!-- 顶部：比分 + 据点 -->
+  <div id="top-bar">
+    <div class="score-box score-a"><span class="team-tag">我方</span><span id="score-a">0</span></div>
+    <div id="cap-bar">
+      <div class="cap-point" id="cap-A"><i>A</i><b class="cap-prog"></b></div>
+      <div class="cap-point" id="cap-B"><i>B</i><b class="cap-prog"></b></div>
+      <div class="cap-point" id="cap-C"><i>C</i><b class="cap-prog"></b></div>
+      <div class="cap-point" id="cap-D"><i>D</i><b class="cap-prog"></b></div>
+      <div class="cap-point" id="cap-E"><i>E</i><b class="cap-prog"></b></div>
+      <div class="cap-point" id="cap-F"><i>F</i><b class="cap-prog"></b></div>
+      <div class="cap-point" id="cap-G"><i>G</i><b class="cap-prog"></b></div>
+      <div class="cap-point" id="cap-H"><i>H</i><b class="cap-prog"></b></div>
+      <div class="cap-point" id="cap-I"><i>I</i><b class="cap-prog"></b></div>
+    </div>
+    <div class="score-box score-b"><span id="score-b">0</span><span class="team-tag">敌方</span></div>
+  </div>
+  <!-- 比赛倒计时 -->
+  <div id="match-timer">8:00</div>
+  <!-- 全面压制倒计时 -->
+  <div id="dom-banner" class="hidden"></div>
+
+  <!-- 小地图 + 击杀信息 -->
+  <div id="right-top">
+    <canvas id="minimap" width="180" height="180"></canvas>
+    <div id="killfeed"></div>
+  </div>
+
+  <!-- 左下：生命 / 手雷 -->
+  <div id="status-panel">
+    <div class="hp-row">
+      <span class="status-label">生命</span>
+      <div id="hp-bar"><div id="hp-fill"></div></div>
+      <span id="hp-num">100</span>
+      <div id="protect-tag" class="hidden">🛡 无敌 <span id="protect-time">2.0</span>s</div>
+    </div>
+    <div class="nade-row">
+      <span class="status-label">手雷</span>
+      <span id="nade-pips"></span>
+    </div>
+  </div>
+
+  <!-- 右下：弹药 -->
+  <div id="ammo-panel">
+    <div id="weapon-name">AR-7 突击步枪</div>
+    <div id="ammo-row">
+      <span id="ammo-mag">30</span><span id="ammo-sep">/</span><span id="ammo-reserve">120</span>
+    </div>
+    <div id="fire-mode">全自动 · 腰射</div>
+    <div id="reload-ring" class="hidden"><svg viewBox="0 0 40 40"><circle class="ring-bg" cx="20" cy="20" r="16"/><circle id="ring-fg" cx="20" cy="20" r="16"/></svg></div>
+  </div>
+
+  <!-- 阵亡重生 -->
+  <div id="respawn-overlay" class="hidden">
+    <h2>你已阵亡</h2>
+    <p><span id="respawn-count">4</span> 秒后重新部署</p>
+    <div id="deploy-panel">
+      <p class="deploy-title">— 选择部署点 —</p>
+      <div id="deploy-list"></div>
+      <p class="deploy-tip">按数字键 <b>1-6</b> 快速选择部署点（阵亡期间无需鼠标，可选我方控制据点）</p>
+    </div>
+  </div>
+
+  <!-- 灭队提示横幅 -->
+  <div id="wipe-banner"></div>
+
+  <!-- 指针未锁定提示（重生后浏览器要求点击手势才能重新锁定） -->
+  <div id="relock-hint" class="hidden">🖱 点击画面 返回战斗</div>
+</div>
+
+<!-- ===================== 暂停 ===================== -->
+<div id="pause-screen" class="screen hidden">
+  <div class="dialog">
+    <h2 class="dialog-title">战术暂停</h2>
+    <div class="controls-help pause-help">
+      <span><b>WASD</b> 移动</span><span><b>Shift</b> 疾跑</span><span><b>C</b> 蹲下</span>
+      <span><b>空格</b> 跳跃</span><span><b>左键</b> 射击</span><span><b>右键</b> 瞄准</span>
+      <span><b>R</b> 换弹</span><span><b>滚轮/1-3</b> 切武器</span><span><b>G</b> 手雷</span><span><b>H</b> 帮助</span><span><b>Esc</b> 暂停</span>
+    </div>
+    <button id="btn-resume">继续战斗</button>
+    <button id="btn-quit" class="btn-ghost">返回主菜单</button>
+  </div>
+</div>
+
+<!-- ===================== 结算 ===================== -->
+<div id="end-screen" class="screen hidden">
+  <div class="dialog">
+    <h2 class="dialog-title" id="end-title">胜利</h2>
+    <div id="end-stats"></div>
+    <button id="btn-again">再来一局</button>
+    <button id="btn-menu" class="btn-ghost">返回主菜单</button>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

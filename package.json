@@ -1,0 +1,12 @@
+{
+  "name": "blackgold-ops-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "黑金战场 —— 基于 Three.js 的 3D 据点枪战游戏",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "test": "node selfcheck.mjs && node test-runtime.mjs"
+  }
+}
